@@ -132,7 +132,7 @@ Không tự đổi tên trường. Mọi thay đổi phải cập nhật `A_Work
 
 - **Branch:** `id, name, slug (mã chi nhánh do hệ thống tự sinh CN-0001, client không tự nhập), address, manager (tên hiển thị), status (hoạt động/vô hiệu hóa), staff (số lượng nhân sự)`
 
-- **Department:** `id, name, code (mã phòng ban do hệ thống tự sinh PB-0001, client không tự nhập), description, manager (tên hiển thị), status (hoạt động/tạm dừng), staff, createdAt`
+- **Department** gồm `id` (UUID), `name`, `managerId`, `manager` (tên hiển thị), `status` (hoạt động/tạm dừng), `staff` và `createdAt`.
 
 - **Employee:** `id (mã nhân viên do hệ thống tự sinh NV-0001, client không tự nhập), name, email, phone, gender, birthDate, province, ward, street, cccd, issueDate, issuePlace, cccdFront, cccdBack, branch (slug chi nhánh, ví dụ "CN-0001"), department (tên phòng ban), role (chức danh hiển thị), systemRole (admin/manager/staff), status (đang làm/vô hiệu hóa), joinDate, baseSalary, salaryType (hourly/monthly), hourlySalary, bankName, bankAccountNumber, bankAccountName`
 
@@ -182,7 +182,7 @@ Mốc đầu tiên của A là gateway + identity. Cần bám sát để chạy 
 - [ ] Đúng cấu trúc thư mục service (mục 2.1).
 - [ ] Response đúng envelope `{data}` hoặc `{error: {code, message}}`.
 - [ ] Có `GET /health`.
-- [ ] Có `.env.example` (mặc định trỏ Postgres local của chính service; Supabase để dạng comment, mỗi service 1 link riêng).
+- [ ] Có `.env.example` với `DATABASE_URL` trỏ đến PostgreSQL nội bộ của service trong Docker.
 - [ ] Email trùng bị từ chối, `role` chỉ nhận `admin`/`manager`/`staff`.
 - [ ] Chấm công tính phạt đúng; `Attendance.date` dùng `DD-MM-YYYY`.
 - [ ] Gọi liên service (nếu có) qua HTTP, timeout tối đa 5000ms, không import chéo mã nguồn.
@@ -195,7 +195,7 @@ Mốc đầu tiên của A là gateway + identity. Cần bám sát để chạy 
 
 Các mục sau không có trong tài liệu phân công. Không tự quyết định rồi coi như đã chốt. Hỏi A (nhóm trưởng) hoặc ghi rõ giả định trong PR.
 
-- **Cơ sở dữ liệu và ORM (đã chốt 5 DB trên 5 link Supabase riêng):** B sở hữu 2 DB riêng `hrm_organization` (4002) và `hrm_work` (4003), mỗi DB 1 Prisma schema + migration + `DATABASE_URL` riêng trỏ link Supabase riêng. Lớp lưu trữ nằm trong `src/services/` gọi trực tiếp Prisma (Mẫu A — không có tầng `repositories` riêng hay `src/infrastructure`). Cấm join xuyên cơ sở dữ liệu, cần dữ liệu chéo thì gọi HTTP timeout 5000ms.
+- **Cơ sở dữ liệu và ORM (5 DB PostgreSQL nội bộ trong Docker):** B sở hữu 2 DB riêng `hrm_organization` (4002) và `hrm_work` (4003), mỗi DB 1 Prisma schema + migration + `DATABASE_URL` riêng trỏ đến container PostgreSQL của service. Lớp lưu trữ nằm trong `src/services/` gọi trực tiếp Prisma (Mẫu A — không có tầng `repositories` riêng hay `src/infrastructure`). Cấm join xuyên cơ sở dữ liệu, cần dữ liệu chéo thì gọi HTTP timeout 5000ms.
 - **Cách service nhận danh tính người dùng (vai trò `admin`/`manager`/`staff`):** tài liệu chỉ nêu middleware `hrm-session` gắn `req.user` ở identity-service. Cách các service khác lấy được danh tính và vai trò chưa được quy định. Hỏi A trước khi làm phần phân quyền.
 - **Luật tính phạt chấm công:** mức phạt cụ thể lưu trong `AttendanceConfig`. Xem mục 5 để biết schema. Giá trị mặc định: `latePenaltyAmount=20000`, `gracePeriodMinutes=5`.
 - **Luồng `shift_swap`:** khi E tiếp nhận yêu cầu đổi ca và duyệt, có thể cần gọi vào `PUT /api/shifts/:id` của bạn để cập nhật phân công. Xác nhận luồng này với E trước khi làm.

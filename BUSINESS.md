@@ -459,7 +459,7 @@ Các file dưới đây là nguồn định nghĩa bảng, trường, kiểu d�
 - [Payroll schema](../backend/payroll-service/prisma/schema.prisma)
 - [Integration schema](../backend/integration-service/prisma/schema.prisma)
 
-UUID là khóa kỹ thuật; mã `branchCode`, `departmentCode`, `positionCode`, `employeeCode`, `templateCode`, `regulationCode`, `bankReference` là mã nghiệp vụ. Không dùng slug hoặc tên làm khóa liên kết.
+UUID là khóa kỹ thuật. Hồ sơ nhân viên tham chiếu vị trí qua `positionId`. Hồ sơ nhân viên và vị trí tham chiếu phòng ban qua `departmentId`. Các trường `branchCode`, `employeeCode`, `templateCode`, `regulationCode`, `bankReference` là mã nghiệp vụ. Không dùng slug hoặc tên làm khóa liên kết.
 
 Tiền dùng `Decimal`; ngày nghiệp vụ dùng `@db.Date`; giờ check-in/out dùng `Timestamptz`; giờ ca mẫu là `HH:mm`; kỳ lương là `YYYY-MM`. Định dạng ngày trên giao diện không thay kiểu lưu trữ trong DB.
 

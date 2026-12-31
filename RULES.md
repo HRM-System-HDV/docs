@@ -80,7 +80,7 @@ Ngoại lệ duy nhất: tuyến `POST /soap/payroll` nhận và trả XML, lỗ
 
 ## 6. Quy Tắc Giao Tiếp Giữa Các Service Và Database-Per-Service (Đã Chốt 5 DB)
 
-1. Quyết định đã chốt: **5 database Postgres riêng trên 5 link Supabase riêng**, mỗi service nghiệp vụ 1 DB: `hrm_identity` (4001), `hrm_organization` (4002), `hrm_work` (4003), `hrm_payroll` (4004), `hrm_integration` (4005). Gateway (4000) stateless, không có DB.
+1. Quyết định đã chốt: **5 database PostgreSQL riêng trong 5 container Docker**, mỗi service nghiệp vụ 1 DB: `hrm_identity` (4001), `hrm_organization` (4002), `hrm_work` (4003), `hrm_payroll` (4004), `hrm_integration` (4005). Gateway (4000) stateless, không có DB.
 2. Gọi liên service **chỉ qua HTTP REST hoặc gRPC**, đặt adapter trong `src/clients/`.
 2. **Timeout tối đa 5000ms** cho mọi cuộc gọi HTTP giữa các service.
 3. **Cấm import code trực tiếp từ service khác**, ví dụ:
@@ -96,7 +96,7 @@ const taxResult = await payrollClient.getTaxCalculation(payload);
 
 4. Không được để lộ `role` hay `branchSlug` trên URL route của frontend.
 5. **Cấm join xuyên cơ sở dữ liệu, cấm foreign key xuyên cơ sở dữ liệu, cấm đọc bảng của service khác trực tiếp.** Tham chiếu chéo lưu UUID (`employeeId`, `branchId`, `shiftId`); cần chi tiết thì gọi HTTP. Payroll lấy `salary`, `salaryType`, `standardWorkDays` từ Organization và chấm công/phạt từ Work; Integration chuyển yêu cầu chi lương SOAP tới Payroll. Không dùng slug hoặc tên làm khóa liên kết.
-6. Mỗi service có `prisma/schema.prisma`, migration, seed và `DATABASE_URL` riêng trỏ về link Supabase riêng của mình. Cấm dùng chung schema Prisma hay trỏ 2 service về cùng 1 link DB.
+6. Mỗi service có `prisma/schema.prisma`, migration, seed và `DATABASE_URL` riêng trỏ đến container PostgreSQL của mình. Cấm dùng chung schema Prisma hay trỏ hai service về cùng một DB.
 7. **Cấm `prisma migrate dev` và `prisma migrate diff` trên DB đã có dữ liệu.** Prisma không biểu diễn được `CHECK` constraint và partial unique index trong `schema.prisma`, nên các ràng buộc đó chỉ tồn tại trong file `migration.sql`. Một lần `migrate dev` bất cẩn sẽ sinh migration `DROP` toàn bộ ràng buộc đã tạo. Chỉ dùng `prisma migrate deploy` với file migration đã viết sẵn.
 8. Trước khi deploy, chạy `npm.cmd run prisma:check` tại `backend/` để đối chiếu ràng buộc khai báo trong `migration.sql` với ràng buộc còn tồn tại trên DB thật; nếu script báo thiếu thì phải deploy lại migration tương ứng.
 9. Migration chỉ chạy được trên **DB trống**. Migration có guard `LOCK TABLE` + `RAISE EXCEPTION` khi bảng nghiệp vụ còn dữ liệu, nên deploy lại trên DB đã có dữ liệu sẽ dừng có kiểm soát thay vì mất dữ liệu.

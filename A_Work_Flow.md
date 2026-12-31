@@ -131,7 +131,7 @@ Gợi ý kỹ thuật **(suy ra)**: phiên dùng cookie `hrm-session`, nên CORS
 - [x] `POST /api/auth/forgot-password` — đặt lại mật khẩu về mặc định 123456 **(đã xong trên feat/identity-auth)**.
 - [x] `GET /api/auth/devices` và `DELETE /api/auth/devices/:id` — danh sách và gỡ thiết bị/phiên đăng nhập **(đã xong trên feat/identity-auth)**.
 
-> Quyết định đã chốt: DB dùng **5 Postgres riêng trên 5 link Supabase riêng (database-per-service)** — `hrm_identity` (A/4001), `hrm_organization` (B/4002), `hrm_work` (B/4003), `hrm_payroll` (D/4004), `hrm_integration` (E/4005), mỗi DB 1 Prisma schema + `DATABASE_URL` riêng trỏ link Supabase riêng, cấm join xuyên cơ sở dữ liệu; auth dùng **JWT + cookie `hrm-session` HttpOnly**; seed pass mặc định `123456`. Test unit + integration 10/10 pass.
+> Quyết định đã chốt: DB dùng **5 PostgreSQL riêng trong Docker (database-per-service)** — `hrm_identity` (A/4001), `hrm_organization` (B/4002), `hrm_work` (B/4003), `hrm_payroll` (D/4004), `hrm_integration` (E/4005), mỗi DB 1 Prisma schema + `DATABASE_URL` riêng trỏ đến container PostgreSQL của service, cấm join xuyên cơ sở dữ liệu; auth dùng **JWT + cookie `hrm-session` HttpOnly**; seed pass mặc định `123456`. Test unit + integration 10/10 pass.
 
 ### Task 3 — Mobile (Flutter, thư mục `mobile/`) — ✅ XONG TÍCH HỢP (PR `feat/mobile-integration`)
 - [x] Đồng bộ models mobile với schema backend (mục 6) — đã thêm `payslip/payout/leave_request/app_notification/attendance/device_session` (PR `feat/mobile-api`).
@@ -227,7 +227,7 @@ Lưu ý: `/soap/payroll` nhận và trả XML, và trả `soap:Fault` khi lỗi.
 
 - **Branch:** `id, name, slug (mã chi nhánh do hệ thống tự sinh CN-0001, client không tự nhập), address, manager (tên hiển thị), status (hoạt động/vô hiệu hóa), staff (số lượng nhân sự)`
 
-- **Department:** `id, name, code (mã phòng ban do hệ thống tự sinh PB-0001, client không tự nhập), description, manager (tên hiển thị), status (hoạt động/tạm dừng), staff, createdAt`
+- **Department** gồm `id` (UUID), `name`, `managerId`, `manager` (tên hiển thị), `status` (hoạt động/tạm dừng), `staff` và `createdAt`.
 
 - **Employee:** `id (mã nhân viên do hệ thống tự sinh NV-0001, client không tự nhập), name, email, phone, gender, birthDate, province, ward, street, cccd, issueDate, issuePlace, cccdFront, cccdBack, branch (slug chi nhánh, ví dụ "CN-0001"), department (tên phòng ban), role (chức danh hiển thị), systemRole (admin/manager/staff), status (đang làm/vô hiệu hóa), joinDate, baseSalary, salaryType (hourly/monthly), hourlySalary, bankName, bankAccountNumber, bankAccountName`
 
@@ -279,7 +279,7 @@ Quy tắc cần biết khi tích hợp:
 
 Thứ tự ưu tiên: hoàn thành gateway và identity trước, vì các thành viên khác và mobile phụ thuộc vào chúng.
 
-> **Tiến độ A (cập nhật 01-10-2026):** Task 1 + Task 2 xong và đã lên Supabase thật; Task 3 toàn bộ 15 màn hình mobile đã hoàn tất tích hợp API qua API Gateway (4000) kèm fallback mock mượt mà (PR `feat/mobile-integration`), `flutter analyze` 0 issues, `flutter test` pass; Task 5 toàn bộ 11 trang Web Portal Dashboard + Auth + RBAC đã hoàn tất kết nối API thật qua gateway và merge vào dev; Task 4 demo end-to-end chờ D và E. Chi tiết theo từng checkbox ở mục 4.
+> **Tiến độ A (cập nhật 01-10-2026):** Task 1 + Task 2 đã hoàn tất; Task 3 toàn bộ 15 màn hình mobile đã hoàn tất tích hợp API qua API Gateway (4000) kèm fallback mock mượt mà (PR `feat/mobile-integration`), `flutter analyze` 0 issues, `flutter test` pass; Task 5 toàn bộ 11 trang Web Portal Dashboard + Auth + RBAC đã hoàn tất kết nối API thật qua gateway và merge vào dev; Task 4 demo end-to-end chờ D và E. Chi tiết theo từng checkbox ở mục 4.
 
 ---
 
@@ -296,7 +296,7 @@ Thứ tự ưu tiên: hoàn thành gateway và identity trước, vì các thàn
 - [ ] Đúng cấu trúc thư mục service (mục 2.1).
 - [ ] Response đúng envelope `{data}` hoặc `{error: {code, message}}`.
 - [ ] Có `GET /health`.
-- [ ] Có `.env.example` (mặc định trỏ Postgres local của chính service; Supabase để dạng comment, mỗi service 1 link riêng).
+- [ ] Có `.env.example` với `DATABASE_URL` trỏ đến PostgreSQL nội bộ của service trong Docker.
 - [ ] Gọi liên service qua HTTP, timeout tối đa 5000ms, không import chéo mã nguồn.
 - [ ] Nhánh đặt tên `feat/<service>-<tên>`, PR về `dev`.
 - [ ] Mobile không dùng `withOpacity`, dùng `AppColors`, `go_router`, Public Sans.
@@ -309,7 +309,7 @@ Thứ tự ưu tiên: hoàn thành gateway và identity trước, vì các thàn
 
 Các mục sau không có trong tài liệu phân công. Không tự quyết định rồi coi như đã chốt. Hỏi người A hoặc ghi rõ giả định trong PR.
 
-- **Cơ sở dữ liệu và ORM (đã chốt 5 DB trên 5 link Supabase riêng):** mỗi service 1 Postgres + Prisma riêng — A giữ `hrm_identity`; B giữ `hrm_organization` + `hrm_work`; D giữ `hrm_payroll`; E giữ `hrm_integration`, mỗi DB 1 `DATABASE_URL` riêng trỏ link Supabase riêng. Lớp lưu trữ nằm trong `src/services/` gọi trực tiếp Prisma (Mẫu A — không có tầng `repositories` riêng hay `src/infrastructure`). Cấm join xuyên cơ sở dữ liệu, cần dữ liệu chéo thì gọi HTTP timeout 5000ms. `api-gateway` (4000) không cần DB — chỉ routing và proxy. B duy nhất sở hữu 2 DB (`hrm_organization` và `hrm_work`).
+- **Cơ sở dữ liệu và ORM (5 DB PostgreSQL nội bộ trong Docker):** mỗi service 1 Postgres + Prisma riêng — A giữ `hrm_identity`; B giữ `hrm_organization` + `hrm_work`; D giữ `hrm_payroll`; E giữ `hrm_integration`, mỗi DB 1 `DATABASE_URL` riêng trỏ đến container PostgreSQL của service. Lớp lưu trữ nằm trong `src/services/` gọi trực tiếp Prisma (Mẫu A — không có tầng `repositories` riêng hay `src/infrastructure`). Cấm join xuyên cơ sở dữ liệu, cần dữ liệu chéo thì gọi HTTP timeout 5000ms. `api-gateway` (4000) không cần DB — chỉ routing và proxy. B duy nhất sở hữu 2 DB (`hrm_organization` và `hrm_work`).
 - **Ai soạn schema chung:** không có người được giao riêng việc thiết kế dữ liệu. Mỗi người tự lo model của service mình, còn mục 6 là chuẩn chung.
 - **Body request và response của `/api/auth/login`, `/api/auth/me`:** không được quy định chi tiết, chỉ bắt buộc đúng envelope.
 - **Mật khẩu và thông tin 3 tài khoản seed:** không được nêu.
