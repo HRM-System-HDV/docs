@@ -145,7 +145,7 @@ Payroll tính bằng số thập phân, làm tròn tiền công sau khi tổng h
 | Bổ sung công (`work_supplement`) | Ca của người gửi và ít nhất một giờ đề nghị. Nếu có cả hai, giờ ra không trước giờ vào. |
 | Đổi ca (`shift_swap`) | Ca nguồn và người được nhờ. Có thêm ca đích khi hoán đổi hai chiều. |
 
-Nhân viên xem đơn mình gửi hoặc được nhờ trong phạm vi chi nhánh. Quản lý xem theo chi nhánh lưu trên đơn. Quản trị viên xem toàn bộ. Chỉ quản lý đúng phạm vi hoặc quản trị viên được xóa đơn còn `pending`. Khi duyệt hoặc từ chối, đơn lưu `approved` hoặc `rejected` cùng người xử lý, thời điểm và ghi chú nếu có.
+Nhân viên xem đơn mình gửi hoặc được nhờ trong phạm vi chi nhánh. Quản lý xem theo chi nhánh lưu trên đơn. Quản trị viên xem toàn bộ. Quản lý đúng phạm vi hoặc quản trị viên được xóa đơn còn `pending`. Riêng yêu cầu nghỉ ca, nhờ làm thay và đổi ca, người gửi có thể hủy ngay từ ca của mình. Người nhận cũng có thể hủy từ ca đích khi đổi ca hai chiều. Khi duyệt hoặc từ chối, đơn lưu `approved` hoặc `rejected` cùng người xử lý, thời điểm và ghi chú nếu có.
 
 ### 7.2. Nghỉ phép, tạm ứng và bổ sung công
 
@@ -153,7 +153,9 @@ Duyệt ba loại này chỉ ghi kết quả. Lịch không tự hủy, tạm �
 
 ### 7.3. Đổi ca và nhờ làm thay
 
-Chế độ được lưu khi gửi đơn. Đổi cấu hình sau đó không đổi người có quyền xử lý đơn đang chờ.
+Ca có yêu cầu nghỉ, nhờ làm thay hoặc đổi ca đang chờ chỉ hiện thao tác hủy. Với đổi ca hai chiều, quy tắc này áp dụng cho cả ca nguồn và ca đích.
+
+Đơn đang chờ áp dụng chế độ duyệt hiện tại của chi nhánh. Khi xử lý xong, đơn lưu chế độ đã áp dụng lúc xử lý.
 
 | Chế độ | Người quyết định |
 |---|---|
