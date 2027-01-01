@@ -41,7 +41,7 @@ Mỗi thư mục có `package.json` riêng. `server.js` khởi động tiến tr
 ### 3.2. Các luồng liên dịch vụ
 
 - **Hồ sơ và tài khoản.** Organization gọi Identity qua `POST /api/auth/sync-employee` để đồng bộ tài khoản. Đây là tuyến nội bộ.
-- **Chấm công và đổi ca.** Work lấy hồ sơ từ Organization và đọc cấu hình Wi-Fi từ Integration khi cần. Khi đơn `shift_swap` được duyệt hoặc chấp nhận, Integration gọi `POST /api/shifts/swap` của Work trước khi cập nhật trạng thái đơn. Nếu Work từ chối, đơn vẫn chờ xử lý. Hai lần ghi thuộc hai cơ sở dữ liệu riêng.
+- **Chấm công và đổi ca.** Work lấy hồ sơ từ Organization và đọc cấu hình Wi-Fi từ Integration khi cần. Khi đơn `shift_swap` được duyệt hoặc chấp nhận, Integration gọi `POST /api/shifts/swap` của Work trước khi cập nhật trạng thái đơn. Nếu Work từ chối, đơn vẫn chờ xử lý. Integration giữ ý định duyệt. Work ghi lịch và ShiftSwapReceipt trong một giao dịch. Khi khởi động và sau mỗi lượt đối soát 30 giây, Integration tra GET /api/shifts/swap/:requestId nội bộ và chốt đơn hoặc phát lại cùng lượt thử.
 - **Tính lương.** Payroll đọc hồ sơ từ Organization và chấm công từ Work. Tạo phiếu qua `POST /api/payroll/payslips/generate` và xác nhận qua `POST /api/payroll/payslips/:id/confirm` là hai thao tác riêng. Xác nhận chưa trừ tiền.
 - **Chi lương.** Admin gọi trực tiếp `POST /api/payroll/payouts` qua Gateway hoặc gửi XML tới `POST /soap/payroll`. Integration chuyển XML thành yêu cầu REST tới cùng tuyến chi của Payroll. Payroll xử lý số dư mô phỏng, lệnh chi và trạng thái phiếu trong giao dịch cục bộ. Gửi lại cùng lệnh với cùng `idempotencyKey` trả giao dịch cũ. Dùng lại khóa cho lệnh khác bị từ chối.
 
@@ -71,7 +71,7 @@ Identity cấp JWT qua `POST /api/auth/login` và làm mới qua `POST /api/auth
 ### 6.3. API Gateway
 
 1. Gateway áp dụng CORS với credentials theo `CORS_ORIGIN`, chuẩn hóa IP và nền tảng, giới hạn tần suất theo IP trong bộ nhớ từng tiến trình. Đặt rõ `RATE_LIMIT_MAX` vì mẫu cấu hình ghi 300 còn mã mặc định dùng 50.000 yêu cầu mỗi 60 giây.
-2. `GET /health` chạy trước bước xác thực. Các tuyến công khai khác gồm `POST /api/auth/login`, `POST /api/auth/refresh`, `POST /api/auth/forgot-password` và `GET /soap/payroll?wsdl`. Các tuyến bảo vệ đi qua `src/middlewares/auth.js` và `authorize.js`. Dịch vụ đích kiểm tra thêm phạm vi dữ liệu.
+2. `GET /health` chạy trước bước xác thực. Các tuyến công khai khác gồm `POST /api/auth/login`, `POST /api/auth/refresh`, `POST /api/auth/forgot-password`, `POST /api/auth/complete-password-reset` và `GET /soap/payroll?wsdl`. Các tuyến bảo vệ đi qua `src/middlewares/auth.js` và `authorize.js`. Dịch vụ đích kiểm tra thêm phạm vi dữ liệu.
 3. Gateway loại bỏ header danh tính và `x-internal-token` do client gửi, rồi gắn danh tính đã xác thực cùng `x-correlation-id`. Chỉ mở Gateway cho client, giữ cổng 4001–4005 trong mạng nội bộ. Các dịch vụ gọi trực tiếp nhau bằng HTTP với `x-internal-token`.
 4. Proxy giữ đường dẫn gốc, mặc định chờ 5.000 ms (`PROXY_TIMEOUT_MS`). REST dùng `/api/...`, trả `{data}` hoặc `{error: {code, message}}`. SOAP dùng XML và `soap:Fault`. Tải tệp và `/health` có định dạng riêng.
 
