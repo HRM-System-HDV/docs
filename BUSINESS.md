@@ -83,7 +83,7 @@ Hạn ra bằng thời điểm kết thúc theo lịch cộng `checkoutWindowMin
 
 ### 5.4. Nhập hoặc sửa giờ trên ca
 
-Quản lý đúng phạm vi hoặc quản trị viên có thể nhập cả hai mốc trên ca chưa hủy, kể cả sau hạn ra. Thao tác này độc lập với duyệt đơn bổ sung, không yêu cầu Wi-Fi hoặc mã đơn. Cả hai mốc phải không ở tương lai. Giờ vào phải trước cuối ca, giờ ra từ đầu ca trở đi và không trước giờ vào.
+Quản lý đúng phạm vi hoặc quản trị viên có thể nhập cả hai mốc trên ca chưa hủy, kể cả sau hạn ra. Thao tác này độc lập với duyệt đơn bổ sung, không yêu cầu Wi-Fi hoặc mã đơn. Cả hai mốc phải không ở tương lai. Giờ vào phải trước cuối ca, giờ ra từ đầu ca trở đi và không trước giờ vào. Khi hai mốc trùng nhau, Work giữ bản ghi ở trạng thái `needs_review` để quản lý đối soát. Khi đó `complete` là false, số giây, tiền công và phạt đều bằng 0. Web hiển thị giờ Việt Nam và tách tình trạng đủ lượt khỏi nhãn vi phạm.
 
 Work tạo hoặc cập nhật bản ghi duy nhất, tính lại công và phạt rồi gửi nhật ký sang Integration. Lỗi ghi nhật ký không hoàn tác giờ đã lưu.
 
@@ -103,7 +103,7 @@ Work ưu tiên cấu hình chi nhánh, sau đó cấu hình chung (`branchId = n
 
 ### 6.1. Điều kiện tính công
 
-Payroll xác định kỳ theo ngày làm `workDate`, kể cả ca qua đêm. Ví dụ, tháng 1 năm 2026 có dạng `2026-01` trong dữ liệu nội bộ và `01-2026` trong phản hồi công khai. Mỗi ca đúng nhân viên, chưa hủy và có đủ giờ vào, giờ ra hợp lệ được tính một lần. Ca thiếu lượt không mang lại tiền công và cũng không phát sinh phạt trừ vào ca khác.
+Payroll xác định kỳ theo ngày làm `workDate`, kể cả ca qua đêm. Ví dụ, tháng 1 năm 2026 có dạng `2026-01` trong dữ liệu nội bộ và `01-2026` trong phản hồi công khai. Mỗi ca đúng nhân viên, chưa hủy và có giờ ra sau giờ vào được tính một lần. Payroll loại ca có thời lượng bằng 0 cùng khoản phạt của ca đó, kể cả với bản ghi cũ. Ca thiếu lượt không mang lại tiền công và cũng không phát sinh phạt trừ vào ca khác.
 
 ### 6.2. Lương giờ
 
@@ -165,7 +165,7 @@ Ca có yêu cầu nghỉ, nhờ làm thay hoặc đổi ca đang chờ chỉ hi�
 1. Ca nguồn phải thuộc người gửi. Người được nhờ là người khác cùng chi nhánh, chưa nghỉ việc và không có ca trùng hoặc chồng giờ với ca nguồn. Nếu có ca đích, ca đó phải thuộc người được nhờ.
 2. Integration kiểm tra khi gửi và kiểm tra lại trước khi chấp thuận. Work chỉ chuyển các ca chưa hủy, chưa đến giờ bắt đầu và chưa chấm công. Work kiểm tra lịch sau khi đổi cho từng người nhận ca.
 3. Khi chấp thuận, Integration gọi nội bộ `POST /api/shifts/swap`. Nếu chỉ nhờ làm thay, Work chuyển ca nguồn cho người được nhờ. Nếu đổi hai chiều, Work hoán đổi người trên hai ca trong một giao dịch.
-4. **Work đổi lịch trước, Integration mới ghi `approved`.** Nếu Work từ chối, đơn vẫn chờ và chưa gửi thông báo kết quả. Từ chối đơn không đổi lịch. Đổi ca không tạo công hay lệnh chi.
+4. Integration lưu ý định duyệt vào `swapIntent` trước khi gửi lệnh. Trong lúc đối soát, `swapProcessing` là true và hệ thống chặn hủy hoặc từ chối đơn. Work lưu biên nhận cùng giao dịch đổi lịch. Integration chốt `approved` khi nhận được kết quả thành công. Nếu mất phản hồi, lần duyệt lại hoặc tác vụ nền sẽ tra biên nhận theo mã đơn trước khi phát lại cùng mã lượt thử. Nếu Work từ chối, đơn vẫn chờ và chưa gửi thông báo kết quả. Từ chối đơn không đổi lịch. Đổi ca không tạo công hay lệnh chi.
 
 ## 8. Phiếu lương và chi lương mô phỏng
 
@@ -193,6 +193,7 @@ Payroll ghi lệnh, chuyển các phiếu sang `paid` và trừ số dư trong c
 
 - Gửi lại cùng khóa và cùng lệnh, kể cả khi đổi thứ tự phiếu, Payroll trả kết quả cũ với `deduped: true`, không trừ thêm. Dùng lại khóa cho nội dung, nguồn, tập phiếu hoặc tổng hợp khác bị từ chối.
 - `GET /soap/payroll?wsdl` công khai mô tả dịch vụ. `POST /soap/payroll` qua Gateway chỉ dành cho quản trị viên. Theo [WSDL](../backend/integration-service/src/services/SoapService.js), `PayoutRequest` gồm `idempotencyKey`, `debitAccount`, `content`, `totalAmount`, `beneficiaryCount` và một hoặc nhiều `payslipId` dạng UUID. Integration chuyển yêu cầu cho Payroll.
+- SOAP 1.1 dùng namespace `http://hrm.company.com/payroll` cho PayoutRequest và PayoutResponse. Các trường con cục bộ theo thứ tự `idempotencyKey`, `debitAccount`, `content`, `totalAmount`, `beneficiaryCount`, một hoặc nhiều `payslipId`. Lỗi 4xx trả `soap:Client`, lỗi 5xx trả `soap:Server`.
 - SOAP trả XML `PayoutResponse` hoặc `soap:Fault`. Thiếu trường bắt buộc, tổng tiền âm, mã phiếu sai định dạng, DTD hoặc khai báo thực thể bị từ chối với HTTP 400. Lỗi từ Payroll giữ mã HTTP tương ứng. Không kết nối được dịch vụ trả 502.
 - Quản trị viên có thể cấu hình SOAP và kiểm tra kết nối tới WSDL. Kết quả lưu thời điểm, thời gian phản hồi và trạng thái `healthy`, `degraded` hoặc `down`. Sửa cấu hình đặt lại trạng thái `unknown`.
 
