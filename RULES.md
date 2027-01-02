@@ -1,131 +1,90 @@
-# RULES.md — Bộ Quy Tắc Bất Biến Của Dự Án HRM Enterprise
+# Quy ước bảo trì HRM
 
-> Toàn bộ quy tắc trong file này là bắt buộc và không được phép phá vỡ.
-> Mọi code, API, schema và pull request vi phạm quy tắc đều phải bị từ chối.
-> File này được viết hoàn toàn bằng tiếng Việt.
+Tra cứu cấu hình và kiến trúc trong [TECHS.md](TECHS.md), điều kiện xử lý từng nghiệp vụ trong [BUSINESS.md](BUSINESS.md). Các quy ước dưới đây áp dụng khi sửa mã và rà soát thay đổi.
 
----
+## 1. Phạm vi thay đổi
 
-## 1. Quy Tắc Đơn Khách Hàng (Single-Tenant)
+- HRM phục vụ một doanh nghiệp. Không thêm `tenantId`, `tenantSlug` hoặc phân vùng theo khách hàng vào dữ liệu, đường dẫn hay API.
+- Khi đổi hợp đồng, đối chiếu route ở Gateway, route và controller của dịch vụ, các bên gọi và kiểm thử. Cập nhật cùng đợt các kiểu dữ liệu bị ảnh hưởng ở web và mobile. Giữ đúng tên trường, kiểu, giá trị được phép và cách xử lý trường thiếu hoặc `null`.
+- Chỉ trả các trường mà người gọi được phép xem. Không xuất nguyên bản ghi Prisma làm mẫu dữ liệu cho giao diện.
 
-1. Đây là hệ thống nội bộ của một doanh nghiệp duy nhất, triển khai on-premises.
-2. **Nghiêm cấm tuyệt đối**: không được thêm `tenantId`, `tenantSlug` hay bất kỳ khái niệm đa khách hàng nào vào schema CSDL, route URL, payload request hay logic nghiệp vụ.
-3. Mọi đề xuất thêm đa khách hàng phải bị bác bỏ ngay, kể cả khi có lý do mở rộng trong tương lai.
+## 2. Ngôn ngữ và định dạng
 
-## 2. Quy Tắc Ngôn Ngữ Giao Diện
+- Viết nhãn, hướng dẫn, thông báo và lỗi cho người dùng bằng tiếng Việt có dấu. Giữ nguyên mã lỗi, tên trường và giá trị kỹ thuật trong giao tiếp giữa các ứng dụng.
+- API công khai trả các trường ngày nghiệp vụ theo `DD/MM/YYYY` và kỳ lương theo `MM-YYYY`. Lời gọi nội bộ dùng `YYYY-MM-DD` và `YYYY-MM`. Giờ vào và ra là thời điểm có múi giờ. Kiểm tra chuyển đổi bằng [bộ kiểm thử hợp đồng](../backend/tests/public-contract.test.cjs).
 
-1. Toàn bộ nhãn, thông báo, placeholder và cảnh báo hiển thị cho người dùng trên Web và Mobile **bắt buộc 100% tiếng Việt**.
-2. Cấm để sót tiếng Anh trong giao diện người dùng cuối (cho phép tiếng Anh trong log kỹ thuật, tên biến, comment code).
-3. Thông điệp trả về trong envelope API (`message`) phải là tiếng Việt chuẩn hóa doanh nghiệp.
+## 3. Git và bàn giao
 
-## 3. Quy Tắc Git Và Nhánh
+- `backend/`, `frontend/`, `mobile/` và `docs/` là các kho Git riêng. Kiểm tra `git status`, nhánh và remote trong từng kho liên quan trước khi thao tác. Giữ nguyên thay đổi có sẵn của người khác.
+- Không commit trực tiếp lên `main` hoặc `dev`. Khi bắt đầu việc mới, tách nhánh từ `dev`, ví dụ `feat/work-attendance` hoặc `fix/payroll-payouts`. Mở pull request về `dev` theo từng chức năng và liên kết các thay đổi phụ thuộc ở kho khác.
+- Trước khi gửi duyệt, đối chiếu với `origin/dev`, xử lý xung đột và kiểm thử lại phần bị ảnh hưởng. Không tự ý xóa thay đổi cục bộ, viết lại lịch sử nhánh dùng chung hoặc đẩy cưỡng bức. Ghi rõ lệnh đã chạy, kết quả và phần chưa kiểm tra.
 
-1. Nhánh làm việc chuẩn là `dev`; nhánh sản phẩm là `main`; remote là `PTPMDV`.
-2. **Cấm commit trực tiếp vào `main` hoặc `dev`.**
-3. Luôn tách nhánh từ `dev` theo mẫu `feat/<ten-service>-<ten-nguoi>` hoặc `fix/<ten-service>-<ten-loi>` (ví dụ `feat/payroll-payouts`, `fix/work-attendance-penalty`).
-4. Mỗi pull request chỉ gọn trong một service hoặc một chức năng, sau đó merge về `dev`.
-5. Trước khi hoàn thành phải chạy `git pull origin dev` để hòa giải xung đột và kiểm thử lại.
+## 4. Bảo mật cấu hình và phiên
 
-## 4. Quy Tắc Bảo Mật Môi Trường
+- Loại `.env` khỏi Git. Chỉ đưa giá trị mẫu đã loại thông tin nhạy cảm vào `.env.example`. Không ghi mật khẩu, khóa ký JWT, token nội bộ, cookie hay chuỗi kết nối thật vào mã, log hoặc thông báo lỗi.
+- Web dùng cookie HttpOnly `hrm-session` và `hrm-refresh`. Khi gửi kèm cookie qua Gateway, dùng `credentials: "include"` và cấu hình CORS cho origin cụ thể. Không dùng `*` hoặc đưa token lên URL.
+- Web và mobile gọi qua Gateway. Không công khai cổng dịch vụ nội bộ. Giữ bước loại bỏ header nhận dạng do client gửi, gồm `x-user-*`, `x-employee-id`, `x-branch-id` và `x-internal-token`. Gateway gắn lại danh tính theo JWT đã xác minh, tự xác định nền tảng và IP. Chỉ gửi thông tin xác thực nội bộ giữa các dịch vụ cần dùng.
 
-1. File `.env` thật luôn phải nằm trong `.gitignore`, không bao giờ commit.
-2. Chỉ được commit `.env.example` với giá trị mẫu đã khử nhạy cảm.
-3. Không hardcode `JWT_SECRET`, mật khẩu, chuỗi kết nối CSDL trong mã nguồn.
-4. Cookie phiên chuẩn là `hrm-session` (HttpOnly). Khi dùng cookie qua Gateway phải cấu hình CORS cho phép credentials và chỉ định origin cụ thể, cấm dùng `*`.
+## 5. Hợp đồng HTTP
 
-## 5. Quy Tắc Envelope HTTP Chuẩn
+### 5.1. REST thành công
 
-Mọi controller trên mọi service phải trả đúng một trong hai khuôn sau.
+Dùng `/api/...` theo bảng định tuyến trong `backend/api-gateway/src/app.js`. Trả JSON có trường `data`, có thể kèm `message`. Giữ mã trạng thái theo từng thao tác, thường là 200 khi đọc hoặc cập nhật và 201 khi tạo mới.
 
-### 5.1. Thành công (HTTP 200, 201)
+### 5.2. REST thất bại
+
+Trả mã HTTP phù hợp với lỗi và JSON theo mẫu sau. Client xử lý theo mã HTTP và `error.code`, tránh so khớp câu thông báo. Chỉ thêm `details` khi hợp đồng cho phép và dữ liệu an toàn để hiển thị.
 
 ```json
-{
-  "data": {
-    "id": "e-1001",
-    "name": "Nguyễn Văn A",
-    "role": "staff"
-  },
-  "message": "Thao tác thành công"
-}
+{"error":{"code":"FORBIDDEN","message":"Không có quyền thực hiện thao tác này"}}
 ```
 
-### 5.2. Thất bại (HTTP 400, 401, 403, 404, 409, 422, 500)
+### 5.3. Mã lỗi thường gặp và ngoại lệ về định dạng
 
-```json
-{
-  "error": {
-    "code": "EMPLOYEE_NOT_FOUND",
-    "message": "Không tìm thấy thông tin nhân sự trên hệ thống",
-    "details": null
-  }
-}
-```
-
-### 5.3. Bảng mã lỗi chuẩn
-
-| Mã lỗi | HTTP | Ý nghĩa và khi nào dùng |
+| HTTP | Mã lỗi | Trường hợp |
 |---|---|---|
-| `VALIDATION_ERROR` | 400 | Payload không qua kiểm tra schema |
-| `UNAUTHORIZED` | 401 | Thiếu hoặc sai token / phiên đăng nhập |
-| `FORBIDDEN` | 403 | Đã đăng nhập nhưng không đủ quyền |
-| `NOT_FOUND` | 404 | Tài nguyên không tồn tại |
-| `DUPLICATE_RESOURCE` | 409 | Trùng lặp (email, cặp employeeId + month, idempotencyKey đã xử lý theo nghĩa khác) |
-| `INSUFFICIENT_FUNDS` | 422 | Số dư tài khoản công ty không đủ để chi |
-| `INTERNAL_SERVER_ERROR` | 500 | Lỗi hệ thống không lường trước |
+| 400 | `VALIDATION_ERROR` | Đầu vào không hợp lệ |
+| 401 | `UNAUTHORIZED` | Thiếu hoặc sai thông tin xác thực |
+| 403 | `FORBIDDEN` | Không đủ quyền hoặc sai nền tảng được phép |
+| 404 | `NOT_FOUND` | Không tìm thấy tài nguyên |
+| 409 | `DUPLICATE_RESOURCE` | Trùng dữ liệu hoặc xung đột khi ghi |
+| 422 | `INSUFFICIENT_FUNDS` | Tài khoản nguồn không đủ số dư |
+| 429 | `RATE_LIMITED` | Vượt giới hạn tần suất tại Gateway |
+| 500 | `INTERNAL_SERVER_ERROR` | Lỗi xử lý nội bộ |
+| 502 | `BAD_GATEWAY` | Gateway không kết nối được dịch vụ đích |
 
-Ngoại lệ duy nhất: tuyến `POST /soap/payroll` nhận và trả XML, lỗi trả `soap:Fault` với `faultcode = soap:Client`. Gateway phải chuyển tiếp nguyên vẹn body, header và status SOAP, không được bọc lại thành `{data}` hay `{error}`.
+- `GET /health` trả trực tiếp `{"status":"ok","service":"...","time":"..."}` với thời gian ISO 8601.
+- Khi tải tệp thành công, giữ nội dung và kiểu dữ liệu của tệp.
+- `GET /soap/payroll?wsdl` trả WSDL. `POST /soap/payroll` nhận và trả XML. Gateway chuyển tiếp nội dung, kiểu phản hồi và mã HTTP của Integration. Lỗi SOAP dùng `soap:Fault`. Với lỗi do chính Gateway tạo, dùng `soap:Client` cho 4xx và `soap:Server` cho 5xx. Không bọc XML trong JSON.
 
-## 6. Quy Tắc Giao Tiếp Giữa Các Service Và Database-Per-Service (Đã Chốt 5 DB)
+## 6. Dịch vụ và cơ sở dữ liệu
 
-1. Quyết định đã chốt: **5 database Postgres riêng trên 5 link Supabase riêng**, mỗi service nghiệp vụ 1 DB: `hrm_identity` (4001), `hrm_organization` (4002), `hrm_work` (4003), `hrm_payroll` (4004), `hrm_integration` (4005). Gateway (4000) stateless, không có DB.
-2. Gọi liên service **chỉ qua HTTP REST hoặc gRPC**, đặt adapter trong `src/clients/`.
-2. **Timeout tối đa 5000ms** cho mọi cuộc gọi HTTP giữa các service.
-3. **Cấm import code trực tiếp từ service khác**, ví dụ:
+### 6.1. Phân chia trách nhiệm
 
-```javascript
-// SAI — nghiêm cấm
-const { calculateTax } = require("../../payroll-service/src/services/tax");
+- Route gắn middleware và controller. Kiểm tra tham số, truy vấn và nội dung yêu cầu trước khi sử dụng. Controller nhận đầu vào, gọi lớp nghiệp vụ và trả phản hồi. Đặt quy tắc nghiệp vụ, truy vấn Prisma và giao dịch trong `src/services/`.
+- Chuyển lỗi cho middleware xử lý lỗi của dịch vụ qua `next(error)`. Giữ các lớp lỗi trong `src/utils/errors.js` độc lập với Express, Prisma và thư viện HTTP.
+- Mỗi dịch vụ nghiệp vụ chỉ truy cập PostgreSQL của mình bằng `DATABASE_URL`, schema Prisma và migration riêng. Gateway không có cơ sở dữ liệu. Lưu ID do dịch vụ sở hữu cấp khi tham chiếu chéo. Không đọc, ghi, tạo khóa ngoại hay truy vấn nối bảng xuyên cơ sở dữ liệu.
 
-// ĐÚNG — gọi qua client adapter
-const payrollClient = require("../clients/PayrollClient");
-const taxResult = await payrollClient.getTaxCalculation(payload);
-```
+### 6.2. Thay đổi lược đồ an toàn
 
-4. Không được để lộ `role` hay `branchSlug` trên URL route của frontend.
-5. **Cấm join xuyên cơ sở dữ liệu, cấm foreign key xuyên cơ sở dữ liệu, cấm đọc bảng của service khác trực tiếp.** Tham chiếu chéo chỉ lưu dạng chuỗi (`employeeId`, `branchSlug`, `shiftId`); cần chi tiết thì gọi HTTP. Ví dụ payroll cần `penaltyAmount` thì gọi `GET /api/attendance?employeeId=&month=` của work-service, cần `baseSalary` thì gọi `GET /api/employees/:id` của organization-service; integration tạo lệnh chi SOAP thì gọi `POST /api/payroll/payouts` của payroll-service.
-6. Mỗi service có `prisma/schema.prisma`, migration, seed và `DATABASE_URL` riêng trỏ về link Supabase riêng của mình. Cấm dùng chung schema Prisma hay trỏ 2 service về cùng 1 link DB.
+1. Xác nhận đúng môi trường và cơ sở dữ liệu đích. Đọc cả `schema.prisma` và các `migration.sql`, đặc biệt là ràng buộc `CHECK` và chỉ mục duy nhất có điều kiện. Sao lưu trước khi thay đổi dữ liệu cần giữ.
+2. Không dùng `prisma migrate dev`, `prisma migrate diff` hoặc reset trên cơ sở dữ liệu đã có dữ liệu. Rà soát SQL trước khi áp dụng bằng `prisma migrate deploy`. Nếu migration `20261112230000_hrm_uuid_redesign` dừng vì bảng còn dữ liệu, cần lập phương án chuyển dữ liệu. Không bỏ chốt kiểm tra hoặc xóa dữ liệu để chạy tiếp.
+3. Tại `backend/`, `npm run prisma:deploy` áp dụng migration cho **cả năm dịch vụ** rồi chạy `npm run prisma:check`. Lệnh kiểm tra cũng có thể chạy riêng để đối chiếu ràng buộc với cơ sở dữ liệu thực. Nếu có sai lệch, xác định nguyên nhân và chuẩn bị migration sửa lỗi trước khi tiếp tục.
 
-## 7. Quy Tắc Nghiệp Vụ Cốt Lõi
+### 6.3. Gọi liên dịch vụ
 
-### 7.1. Lương cứng và phạt chấm công
+- Dùng HTTP qua `src/clients/`, lấy địa chỉ từ cấu hình, đặt thời hạn chờ tối đa 5.000 ms cho lời gọi nội bộ. Gateway dùng `PROXY_TIMEOUT_MS`, mặc định 5.000 ms. Không import mã nguồn hoặc thư viện từ thư mục của dịch vụ khác, kể cả khi kiểm thử liên dịch vụ.
+- Khi hết thời gian chờ, thao tác ghi có thể đã hoàn tất. Với lệnh chi, gửi lại cùng nội dung và `idempotencyKey`. REST trả bản ghi cũ với `data.deduped: true` nếu trùng lệnh, trả 409 nếu dùng lại khóa cho lệnh khác. Kiểm thử cả hai trường hợp và xác minh số dư chỉ bị trừ một lần.
 
-- Nhân sự hưởng lương cứng hằng tháng (`baseSalary`).
-- Checkout ca không cộng/trừ lương theo giờ. Checkout chỉ ghi nhận khoản phạt nếu vi phạm (đi trễ, về sớm, nghỉ không phép).
-- Công thức chuẩn duy nhất: `netSalary = baseSalary + bonus - totalPenalty`.
-- Mọi tài liệu, code và kiểm thử phải dùng đúng một công thức này. Phát hiện bản lệch phải báo ngay cho nhóm trưởng để chốt.
+## 7. Phân quyền và phạm vi dữ liệu
 
-### 7.2. Lệnh chi và idempotency
+- `staff` chỉ đăng nhập trên mobile. Với tuyến cần xác thực, Gateway yêu cầu Bearer token có `clientPlatform=mobile` và chỉ chấp nhận yêu cầu được nhận diện là mobile. Phiên `staff` dùng cookie web bị từ chối với 403. `admin` và `manager` có thể dùng cả web và mobile.
+- `Origin` và `User-Agent` chỉ giúp phân loại nền tảng. Backend vẫn phải kiểm tra quyền theo thao tác, chi nhánh và chủ sở hữu dữ liệu. Không dựa vào việc ẩn menu, tham số URL hay ID do client gửi để cấp quyền.
+- Khi sửa phân quyền, kiểm thử cả trường hợp được phép và bị từ chối, kể cả truy cập trực tiếp bằng ID ngoài phạm vi.
 
-- Mọi thao tác chi tiền bắt buộc có `idempotencyKey`.
-- Gửi trùng `idempotencyKey` phải trả lại bản ghi cũ kèm `{ "deduped": true }`, không được trừ tiền lần hai.
-- Mã giao dịch nội bộ có tiền tố `TXN-`, mã đối soát ngân hàng có tiền tố `BANK-`.
-- Hết số dư trả HTTP `422` với mã `INSUFFICIENT_FUNDS`; phía SOAP chuyển thành `soap:Fault` mô tả tiếng Việt (ví dụ "Số dư không đủ").
+## 8. Web và mobile
 
-### 7.3. Đồng bộ schema
-
-- Các thực thể lõi (Employee, Branch, Shift, BankAccount, Payslip, Request) phải đồng bộ tuyệt đối giữa backend, `frontend/src/mock-data/portal.ts` và `mobile/lib/src/core/models/`.
-- Không tự đổi tên trường. Mọi thay đổi schema phải cập nhật tài liệu SSOT trước rồi mới sửa code.
-- Quy ước ngày tháng: `date` và `joinDate` dùng `DD-MM-YYYY`; `Payslip.month` dùng `MM-YYYY`; query attendance dùng `month=YYYY-MM`.
-
-## 8. Quy Tắc Cấu Trúc Và Chất Lượng Bắt Buộc
-
-1. Mỗi backend service phải có đủ (Flat 3-Tier Mẫu A): `src/config/`, `src/controllers/`, `src/routes/`, `src/middlewares/`, `src/services/` (gọi trực tiếp Prisma), `src/validators/` (nếu có), `src/clients/` (nếu có), `src/utils/`, `tests/`, `.env.example`, `package.json`, `server.js`. Cấm `src/api/`, `src/domain/`, `src/infrastructure/`, tầng `repositories` riêng.
-2. Mỗi service (kể cả Gateway) phải có `GET /health` đúng khuôn `{ "status": "ok", "service": "...", "time": "..." }`.
-3. `src/utils/errors.js` không được import Express, driver CSDL, ORM hay thư viện HTTP.
-4. Controller không được chứa nghiệp vụ hay gọi trực tiếp Prisma; mọi nghiệp vụ và truy xuất Prisma nằm trong `src/services/`.
-5. Cổng kiểm tra chất lượng:
-   - Backend: service khởi động sạch bằng `cd backend/<ten-service> && npm install && npm run dev`; test của service phải qua.
-   - Web: `npx tsc --noEmit` 0 lỗi; `npm run build` thành công.
-   - Mobile: `flutter analyze` 0 vấn đề; `flutter test` phải qua.
-6. Không sửa file thuộc service của thành viên khác khi chưa được giao. Nếu thiếu endpoint hay sai schema, ghi lại service, endpoint, kỳ vọng và thực tế rồi báo cho chủ service.
+- **Web** — Trong `frontend/src/`, khai báo trang ở `app/`, đặt mã tính năng ở `features/` và tái sử dụng `components/ui/`, `components/layout/`. Đặt `"use client"` tại điểm vào cần trạng thái hoặc sự kiện trình duyệt. Dùng màu trong `app/globals.css`, biểu tượng Font Awesome và các hàm `formatVND`, `formatDate` trong `lib/utils.ts`.
+- **Phiên web** — Dùng `lib/api.ts` để gọi Gateway và làm mới phiên. `proxy.ts` kiểm tra sơ bộ phiên khi chuyển trang. Đồng bộ menu và quyền hiển thị qua `buildMenuItems`, `canAccessPath` trong `lib/permissions.tsx`. Không đưa vai trò hay `branchSlug` vào đường dẫn trang.
+- **Mobile** — Trong `mobile/lib/src/`, đặt màn hình theo tính năng ở `features/`. Khai báo đường dẫn với `go_router` tại `core/router/router.dart`. Dùng `ApiClient` trong `core/network/api_client.dart` để quản lý Bearer token và làm mới phiên. Tái sử dụng model trong `core/models/` và hàm định dạng trong `core/utils/`.
+- **Giao diện Flutter** — Dùng `AppColors` và `AppTypography` (Public Sans) trong `core/constants/`. Dùng `.withValues(alpha: ...)` khi cần độ trong suốt. Giữ màu chính `#8E1B2F` thống nhất với web qua cấu hình dùng chung của từng ứng dụng.
